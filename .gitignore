@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.env
+
+# Local LangGraph dev server
+.langgraph_api/
+
+deposit_slip_samples/
+# Uploaded slips, crops, review packages
+out/
+
+# macOS
+.DS_Store

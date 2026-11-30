@@ -1,0 +1,9 @@
+{
+    "dependencies": [
+        "."
+    ],
+    "graphs": {
+        "reserach_agent": "./src/agent.py:agent"
+    },
+    "env": ".env"
+}

@@ -10,6 +10,7 @@ dependencies = [
     "fastapi[standard]>=0.165.0",
     "langchain>=1.5.2",
     "langchain-community>=0.4.2",
+    "langchain-google-genai>=4.5.3",
     "langchain-openai>=1.8.5",
     "langchain-tavily>=0.2.18",
     "langgraph>=1.2.24",

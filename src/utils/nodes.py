@@ -1,9 +1,15 @@
 from decimal import Decimal
 
 import pymupdf
+from langgraph.types import interrupt
+from pydantic import ValidationError
+
 from src.utils.states import DepositSlipState
 from src.services.extraction import read_pdf_with_model, read_text_with_model
 from src.services.pdf import page_needs_vision
+from src.services.review import build_review_package, compare_reads
+from src.services.slips import apply_review_decision, mark_needs_review
+from src.utils.objects import ReviewDecision
 from src.utils.models import llm, recovery_llm, vision_llm
 
 def inspect_pdf(state: DepositSlipState) -> dict:
@@ -78,4 +84,31 @@ def validate_llm_output(state: DepositSlipState) -> dict:
     }
 
 def human_review(state: DepositSlipState) -> dict:
-    pass
+    """Pause for a human. Runs twice: once to pause, once on resume with the reviewer's decision."""
+    review_package = build_review_package(state)
+
+    while True:
+        decision = interrupt(review_package)
+        try:
+            return {"review_decision": ReviewDecision.model_validate(decision)}
+        except ValidationError as error:
+            review_package = {**review_package, "review_error": f"Invalid decision, please resend: {error}"}
+
+
+def save_draft(state: DepositSlipState) -> dict:
+    """Save the agent's draft and set the slip to needs_review, right before pausing for a human."""
+    mark_needs_review(state["deposit_slip_id"], build_review_package(state))
+    return {}
+
+
+def apply_review(state: DepositSlipState) -> dict:
+    """Write the reviewer's decision: final values, check rows, edit log, status approved."""
+    decision = state["review_decision"]
+    agent_slip = state.get("deposit_slip")
+    final_slip = decision.deposit_slip if decision.action == "edit" else agent_slip
+    if final_slip is None:
+        raise ValueError("Nothing to approve: the agent extracted no slip, so the reviewer must edit.")
+
+    flagged_fields = {d["field"] for d in compare_reads(agent_slip, state.get("second_read"))}
+    apply_review_decision(state["deposit_slip_id"], agent_slip, final_slip, flagged_fields, decision.reviewer)
+    return {}

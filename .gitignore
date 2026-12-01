@@ -16,6 +16,7 @@ wheels/
 deposit_slip_samples/
 # Uploaded slips, crops, review packages
 out/
+docs/
 
 # macOS
 .DS_Store

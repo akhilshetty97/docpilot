@@ -2,11 +2,7 @@
 
 DocPilot reads bank deposit slips. Upload a PDF and it extracts the deposit date, each check's number, amount and date, and the deposit total. It checks that the checks add up to the total and gets a second opinion from another model when they don't. A person approves or corrects every slip before anything counts as final.
 
-It's a learning project for agent patterns: routing between tools, structured output, deterministic checks, a blind second read, and human-in-the-loop review with LangGraph.
-
-![Architecture](docs/architecture.png)
-
-The source for this diagram is [`docs/architecture.excalidraw`](docs/architecture.excalidraw). Open it at [excalidraw.com](https://excalidraw.com) to edit it.
+<img width="2401" height="2225" alt="image" src="https://github.com/user-attachments/assets/bf9e4085-d17e-40ce-9957-b901c7d7ae06" />
 
 ## How a slip moves through the system
 
@@ -83,7 +79,7 @@ The models only read. Code decides what happens next, and a person decides what 
 
 ## Tools
 
-There are no LLM tool calls yet. The model never chooses an action. Routing is done by code, and the PDF work is ordinary functions in `src/services/pdf.py` built on PyMuPDF:
+Routing is done by code, and the PDF work is ordinary functions in `src/services/pdf.py` built on PyMuPDF:
 
 - `page_needs_vision` decides whether a page is a scan
 - `extract_pdf_text` returns the text layer, with layout kept (`sort=True`) so each table row stays on one line
@@ -131,70 +127,6 @@ On resume, LangGraph runs `human_review` again from the top. That is why the dat
 
 Status moves `processing` → `needs_review` → `approved`. The model also defines `rejected` and `failed`, but nothing sets them yet.
 
-## Running it locally
-
-You need [uv](https://docs.astral.sh/uv/) and Docker.
-
-```bash
-uv sync
-docker compose up -d                  # Postgres 17 on localhost:5433
-```
-
-Create `.env` in the project root:
-
-```bash
-DATABASE_URL=postgresql+psycopg://docpilot:docpilot@localhost:5433/docpilot
-OPENAI_API_KEY=...
-GOOGLE_API_KEY=...
-# optional, for traces
-LANGSMITH_TRACING=true
-LANGSMITH_API_KEY=...
-LANGSMITH_PROJECT=docpilot
-```
-
-Port 5433 is used because a local Homebrew Postgres often already holds 5432.
-
-Create the tables:
-
-```bash
-uv run alembic upgrade head            # app tables
-uv run python -m src.db.checkpointer   # LangGraph checkpoint tables
-```
-
-Start the API and upload a slip:
-
-```bash
-uv run uvicorn src.main:app --reload
-curl -F "file=@path/to/slip.pdf" localhost:8000/upload
-```
-
-The upload endpoint does not start the agent yet. Run it for an uploaded slip with:
-
-```bash
-uv run python -m scripts.run_slip <slip_id>
-```
-
-The script stops at the review pause and prints the review package. To approve or edit, open the same run in LangGraph Studio and paste a decision into the resume box, or call `graph.invoke(Command(resume=decision), thread_config(slip_id))` from Python.
-
-To use Studio:
-
-```bash
-uv run langgraph dev
-```
-
-The graph is registered as `reserach_agent` in `langgraph.json`. Studio keeps its threads in its own local storage, separate from the Postgres checkpointer.
-
-### Changing the schema
-
-Edit `src/db/models.py`, then:
-
-```bash
-uv run alembic revision --autogenerate -m "describe the change"
-uv run alembic upgrade head
-```
-
-Read the generated file before applying it. Autogenerate treats a renamed column as a drop plus an add, which loses data. Use `op.alter_column(..., new_column_name=...)` for renames.
-
 ## Project layout
 
 ```
@@ -224,13 +156,3 @@ scripts/
 migrations/                Alembic
 docs/                      architecture diagram
 ```
-
-## Not done yet
-
-- The upload doesn't trigger the agent, and there is no review endpoint. Review happens through Studio or Python.
-- There is no reject action, and a run that crashes leaves the slip at `processing`.
-- `DepositSlip` has no cash field. A slip with cash fails validation, because the checks alone won't reach the total, and goes through the re-read for that reason.
-- `account_last4` is in the database but never extracted.
-- The re-read runs once. There is no third read to settle a row the two reads disagree on.
-- Progress streaming to a UI.
-- An eval set of synthetic slips with labels, to measure field accuracy and how often the flags catch real errors.

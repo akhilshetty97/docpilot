@@ -8,7 +8,7 @@ def route_by_pdf_type(state: DepositSlipState) -> Literal["read_text_layer", "re
     needs_vision_llm = state["needs_vision_llm"]
     return "read_with_vision" if needs_vision_llm else "read_text_layer"
 
-def route_after_validation(state: DepositSlipState) -> Literal["human_review", "reread_with_second_model"]:
+def route_after_validation(state: DepositSlipState) -> Literal["save_draft", "reread_with_second_model"]:
     if state.get("is_valid"):
-        return "human_review"
+        return "save_draft"
     return "reread_with_second_model"
